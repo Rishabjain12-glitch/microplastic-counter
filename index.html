@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microplastic Counter · Rishab Jain</title>
+<meta name="description" content="A tool that counts microplastics in fluorescence microscope images of filters, and learns from the user's corrections.">
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121821; --line:#223042; --text:#e6edf3; --muted:#8b9bb0;
+    --glow:#3df5a6; --glow2:#ffb547; --link:#7cc4ff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--link)}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  header.hero{padding:88px 0 56px;border-bottom:1px solid var(--line);
+    background:radial-gradient(ellipse at 70% 0%, rgba(61,245,166,.12), transparent 60%)}
+  .tag{display:inline-block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--glow);border:1px solid rgba(61,245,166,.4);border-radius:999px;padding:4px 12px}
+  h1{font-size:clamp(36px,6vw,60px);line-height:1.05;margin:18px 0 16px;letter-spacing:-.02em}
+  h1 span{color:var(--glow)}
+  .lead{font-size:20px;color:var(--muted);max-width:680px;margin:0 0 28px}
+  .btns{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:12px 20px;border-radius:10px;font-weight:600;text-decoration:none}
+  .btn.primary{background:var(--glow);color:#04140c}
+  .btn.ghost{border:1px solid var(--line);color:var(--text)}
+  section{padding:64px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:30px;margin:0 0 8px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 32px;max-width:720px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .card h3{margin:6px 0 8px;font-size:19px}
+  .card p{margin:0;color:var(--muted)}
+  .num{font-size:13px;font-weight:700;color:var(--glow2)}
+  code{background:#1a2330;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px}
+  /* before/after slider */
+  .compare{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    aspect-ratio:1280/1024;background:#000;user-select:none;touch-action:none;cursor:ew-resize}
+  .compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .compare .top{clip-path:inset(0 0 0 50%)}
+  .handle{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--glow);
+    box-shadow:0 0 12px var(--glow)}
+  .handle::after{content:"⟷";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    background:var(--glow);color:#04140c;font-weight:700;border-radius:999px;width:38px;height:38px;
+    display:grid;place-items:center}
+  .lab{position:absolute;top:12px;padding:4px 10px;border-radius:6px;font-size:13px;
+    background:rgba(0,0,0,.65);border:1px solid var(--line)}
+  .lab.l{left:12px} .lab.r{right:12px}
+  .tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+  .tabs button{background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+  .tabs button.on{border-color:var(--glow);color:var(--glow)}
+  ol.rules{margin:0;padding-left:20px;color:var(--muted)} ol.rules li{margin:6px 0}
+  ol.rules b{color:var(--text)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;
+    overflow:auto;font-size:14px;line-height:1.5}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  @media (max-width:760px){.two{grid-template-columns:1fr}}
+  footer{padding:40px 0 64px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Research tool · IIT Bombay</span>
+    <h1>Microplastic <span>Counter</span></h1>
+    <p class="lead">Finds and counts microplastic particles in fluorescence microscope photos of
+      filters, and gets better every time you correct it.</p>
+    <div class="btns">
+      <a class="btn primary" href="#demo">See it in action</a>
+      <a class="btn ghost" href="https://github.com/Rishabjain12-glitch/microplastic-counter">View the code on GitHub</a>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="wrap">
+    <h2>Why it exists</h2>
+    <p class="sub">To check how many microplastics come out of plastic water bottles, water is filtered
+      and the filter is stained so plastic glows under a fluorescence microscope. Counting hundreds of
+      tiny glowing dots by hand, photo after photo, is slow and different people count differently.
+      This tool does the counting the same way every time.</p>
+    <div class="grid3">
+      <div class="card"><div class="num">01 · FIND</div><h3>Spots brighter than their surroundings</h3>
+        <p>It looks for dots that glow more than the filter right next to them, at three sizes: tiny specks, small blobs and bigger particles.</p></div>
+      <div class="card"><div class="num">02 · SPLIT</div><h3>Touching particles counted one by one</h3>
+        <p>When particles touch, it splits them where the brightness dips between two bright centres or where the outline pinches in.</p></div>
+      <div class="card"><div class="num">03 · DECIDE</div><h3>A model says “plastic or not?”</h3>
+        <p>Each spot is measured (size, brightness, colour, shape) and a trained model decides whether it is a real particle.</p></div>
+      <div class="card"><div class="num">04 · LEARN</div><h3>Learns from your corrections</h3>
+        <p>On the Review tab you click a mark and press Y or N. Press Train and the model learns from every image you checked.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Before and after</h2>
+    <p class="sub">Drag the slider. The left side is the photo from the microscope; the right side shows the
+      particles the counter found, circled.</p>
+    <div class="tabs" id="tabs">
+      <button class="on" data-n="A007">Sample A007 · 5 found</button>
+      <button data-n="A013">Sample A013 · 9 found</button>
+      <button data-n="A028">Sample A028 · 16 found</button>
+    </div>
+    <div class="compare" id="cmp">
+      <img id="before" src="examples/photos/A007.png" alt="Fluorescence microscope photo of a filter">
+      <img id="after" class="top" src="examples/marked/A007_marked.jpg" alt="The same photo with detected microplastics circled">
+      <div class="handle" id="handle"></div>
+      <span class="lab l">Microscope photo</span><span class="lab r">Counted</span>
+    </div>
+  </div>
+</section>
+
+<section id="app">
+  <div class="wrap two">
+    <div>
+      <h2>The app</h2>
+      <p class="sub" style="margin-bottom:16px">It runs on your own computer and opens as a page in the browser with five tabs.</p>
+      <div class="card" style="margin-bottom:12px"><h3>Count</h3><p>Upload a folder of photos and get a table of counts per image and per bottle, ready to download as CSV.</p></div>
+      <div class="card" style="margin-bottom:12px"><h3>Review</h3><p>Check each mark: Y for particle, N for not, click to add one it missed.</p></div>
+      <div class="card" style="margin-bottom:12px"><h3>Graph</h3><p>Average microplastics per image, by bottle or by folder.</p></div>
+      <div class="card" style="margin-bottom:12px"><h3>Train</h3><p>Re-teaches the model from your reviews and shows how well it does on images it has not seen.</p></div>
+      <div class="card"><h3>Guide</h3><p>The counting rules and how far to trust the numbers.</p></div>
+    </div>
+    <div>
+      <h2>Counting rules</h2>
+      <p class="sub" style="margin-bottom:16px">Written down so every count follows the same rules.</p>
+      <ol class="rules">
+        <li><b>Touching particles count one by one</b>, as long as each can be seen.</li>
+        <li><b>Very faint spots are not counted.</b> Moderately bright ones are.</li>
+        <li><b>A fibre counts as one</b>, however long it is.</li>
+        <li><b>A glowing line or band counts as one.</b></li>
+      </ol>
+      <h2 style="margin-top:40px">Run it yourself</h2>
+      <p class="sub" style="margin-bottom:16px">Needs Python 3.9 or newer.</p>
+<pre>git clone https://github.com/Rishabjain12-glitch/microplastic-counter
+cd microplastic-counter
+pip install -r requirements.txt
+python app.py
+# opens http://127.0.0.1:8765
+
+# or count a folder without the page:
+python counting.py examples/photos</pre>
+      <p class="sub" style="margin:16px 0 0">Built with Python, OpenCV, NumPy, SciPy and scikit-learn.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Made by <b>Rishab Jain</b>, IIT Bombay ·
+    <a href="https://github.com/Rishabjain12-glitch">github.com/Rishabjain12-glitch</a> ·
+    <a href="https://github.com/Rishabjain12-glitch/microplastic-counter">Source code</a>
+  </div>
+</footer>
+
+<script>
+  const cmp=document.getElementById('cmp'), after=document.getElementById('after'), handle=document.getElementById('handle');
+  function setPos(x){const r=cmp.getBoundingClientRect();let p=Math.min(100,Math.max(0,(x-r.left)/r.width*100));
+    after.style.clipPath=`inset(0 0 0 ${p}%)`;handle.style.left=p+'%';}
+  let drag=false;
+  cmp.addEventListener('pointerdown',e=>{drag=true;cmp.setPointerCapture(e.pointerId);setPos(e.clientX)});
+  cmp.addEventListener('pointermove',e=>{if(drag)setPos(e.clientX)});
+  cmp.addEventListener('pointerup',()=>drag=false);
+  document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    const n=b.dataset.n;document.getElementById('before').src=`examples/photos/${n}.png`;after.src=`examples/marked/${n}_marked.jpg`;
+  }));
+</script>
+</body>
+</html>
