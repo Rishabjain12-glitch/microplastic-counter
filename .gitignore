@@ -1,0 +1,11 @@
+__pycache__/
+.DS_Store
+.extracted/
+image folders/
+marked pictures/
+check pictures/
+old versions/
+logs/
+explain/out/
+results.json
+*.bmp
