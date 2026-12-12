@@ -128,15 +128,16 @@
   <div class="wrap">
     <h2>Before and after</h2>
     <p class="sub">Drag the slider. The left side is the photo from the microscope; the right side shows the
-      particles the counter found, circled.</p>
+      particles the counter found, circled. (For the 115 sample, the plain photo was made by digitally removing the circles.)</p>
     <div class="tabs" id="tabs">
-      <button class="on" data-n="A007">Sample A007 · 5 found</button>
+      <button class="on" data-b="examples/photos/30.6_A037.jpg" data-a="examples/marked/30.6_A037_marked.jpg">Sample 30.6 A037 · 115 found</button>
+      <button data-n="A007">Sample A007 · 5 found</button>
       <button data-n="A013">Sample A013 · 9 found</button>
       <button data-n="A028">Sample A028 · 16 found</button>
     </div>
     <div class="compare" id="cmp">
-      <img id="before" src="examples/photos/A007.png" alt="Fluorescence microscope photo of a filter">
-      <img id="after" class="top" src="examples/marked/A007_marked.jpg" alt="The same photo with detected microplastics circled">
+      <img id="before" src="examples/photos/30.6_A037.jpg" alt="Fluorescence microscope photo of a filter">
+      <img id="after" class="top" src="examples/marked/30.6_A037_marked.jpg" alt="The same photo with detected microplastics circled">
       <div class="handle" id="handle"></div>
       <span class="lab l">Microscope photo</span><span class="lab r">Counted</span>
     </div>
@@ -203,7 +204,7 @@ python counting.py examples/photos</pre>
   cmp.addEventListener('pointerup',()=>drag=false);
   document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
     document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-    const n=b.dataset.n;document.getElementById('before').src=`examples/photos/${n}.png`;after.src=`examples/marked/${n}_marked.jpg`;
+    const n=b.dataset.n;document.getElementById('before').src=b.dataset.b||`examples/photos/${n}.png`;after.src=b.dataset.a||`examples/marked/${n}_marked.jpg`;
   }));
 </script>
 </body>
