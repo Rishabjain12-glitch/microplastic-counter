@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microplastic Counter</title>
+<style>
+  :root {
+    --bg: #0c100f;
+    --surface: #141a18;
+    --border: #26322e;
+    --fg: #e5ece9;
+    --muted: #91a39d;
+    --accent: #9fe870;
+    --danger: #e0457b;
+    --cyan: #34d6e8;
+    --amber: #f2b84b;
+    --white: #f6f6f0;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 28px;
+    padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { font-size: 17px; margin: 0 0 10px; }
+  nav { display: flex; gap: 2px; }
+  nav button {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--muted);
+    padding: 8px 16px 10px;
+    font-size: 14px;
+  }
+  nav button.active { color: var(--fg); border-bottom-color: var(--accent); }
+  main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+  h2 {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+  p { margin: 0 0 10px; }
+  .soft { color: var(--muted); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  button, select, input {
+    font: inherit;
+    font-size: 13px;
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #0c100f; font-weight: 600; }
+  button.pressed { border-color: var(--accent); color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 4px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .scroll { overflow-x: auto; }
+  .warn { color: var(--amber); }
+
+  #dropZone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 22px 16px;
+    text-align: center;
+  }
+  #dropZone.over { border-color: var(--accent); background: rgba(159, 232, 112, .06); }
+  #dropZone p { margin: 8px 0 0; }
+  #pickFolder { font-size: 15px; padding: 9px 18px; }
+  #pastList { display: flex; flex-direction: column; gap: 6px; }
+  .past { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; }
+  .past .name { font-family: var(--mono); overflow-wrap: anywhere; }
+  .past .now { color: var(--accent); font-size: 12px; }
+  details summary { cursor: pointer; margin: 4px 0 8px; }
+  #folderBox { width: 100%; font-family: var(--mono); }
+  #folderList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 120px; overflow: auto; }
+  #folderList button { font-family: var(--mono); font-size: 12px; padding: 3px 8px; }
+  #progress { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; }
+  #progress div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 18px; min-width: 150px; }
+  .tile b { display: block; font: 500 26px var(--mono); }
+  .tile span { font-size: 12px; color: var(--muted); }
+
+  .review { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .review { grid-template-columns: minmax(0, 1fr); } }
+  #name { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+  #view {
+    position: relative;
+    margin: 8px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #000;
+    line-height: 0;
+  }
+  #picture { display: block; width: 100%; height: auto; }
+  #view.brighter #picture { filter: brightness(2.2) contrast(1.15); }
+  #marks { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #view.hidden-marks #marks .mark { opacity: 0; }
+  .mark { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+  .mark.on { stroke: var(--white); }
+  .mark.off { stroke: var(--danger); stroke-dasharray: 5 4; opacity: .85; }
+  .mark.band { stroke-width: 4; stroke-dasharray: 2 5; }
+  .mark.added { stroke: var(--cyan); }
+  .touch { fill: transparent; cursor: pointer; }
+  .chosen { fill: none; stroke: var(--amber); stroke-width: 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+  #count { font: 500 30px var(--mono); color: var(--accent); }
+  #zoom { width: 100%; aspect-ratio: 1; background: #000; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .two button { font-weight: 600; }
+  #yes.pressed { background: var(--white); border-color: var(--white); color: #0c100f; }
+  #no.pressed { background: var(--danger); border-color: var(--danger); color: #0c100f; }
+  #imageList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    gap: 4px;
+    max-height: 190px;
+    overflow: auto;
+    margin-top: 8px;
+  }
+  #imageList button { padding: 3px 2px; font: 11px var(--mono); color: var(--muted); }
+  #imageList button.checked { color: var(--accent); border-color: #3c5a2c; }
+  #imageList button.current { outline: 2px solid var(--fg); }
+  .mark.cat1 { stroke: rgb(240,240,240); }
+  .mark.cat2 { stroke: rgb(0,220,255); }
+  .mark.cat3 { stroke: rgb(255,0,255); }
+  .mark.cat4 { stroke: rgb(255,230,0); }
+  .mark.cat5 { stroke: rgb(120,255,120); }
+  .mark.cat6 { stroke: rgb(60,140,255); }
+  .mark.cat7 { stroke: rgb(255,120,0); }
+  .mark.cat0 { stroke: rgb(255,170,170); }
+  #kinds div { display: flex; justify-content: space-between; gap: 8px; }
+  #kinds b { font-family: var(--mono); font-weight: 500; }
+  .key i {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border: 2px solid;
+    border-radius: 50%;
+    vertical-align: -2px;
+    margin-right: 8px;
+  }
+
+  #bars { display: flex; gap: 18px; align-items: flex-end; overflow-x: auto; padding: 6px 0 4px; }
+  .bar { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 auto; min-width: 74px; }
+  .bar .value { font: 15px var(--mono); }
+  .bar .track { height: 220px; width: 52px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--border); }
+  .bar .fill { width: 100%; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .bar .label { font: 13px var(--mono); }
+  .bar .under { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  ol, ul { margin: 0 0 10px; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Microplastic Counter</h1>
+  <nav id="tabs">
+    <button data-tab="count">Count</button>
+    <button data-tab="review">Review</button>
+    <button data-tab="graph">Graph</button>
+    <button data-tab="train">Train</button>
+    <button data-tab="guide">Guide</button>
+  </nav>
+</header>
+
+<main>
+
+<section id="count-tab">
+  <div class="card">
+    <h2>Pictures to count</h2>
+    <div id="dropZone">
+      <button class="main" id="pickFolder">Upload a folder</button>
+      <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+      <p>or drag a folder from your computer and drop it here.</p>
+      <p class="soft">Sub-folders are included. A copy is kept in the "image folders" folder, so next time you can open it from the list below without uploading it again.</p>
+    </div>
+    <div id="progress"><div></div></div>
+    <p class="soft" id="progressText">Upload a folder of microscope pictures to begin.</p>
+  </div>
+
+  <div class="card" id="pastCard" hidden>
+    <h2>Folders uploaded before</h2>
+    <div id="pastList"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary class="soft">Or count a folder by typing its path</summary>
+      <div class="row">
+        <input id="folderBox" class="grow" placeholder="Path to folder containing microscopy images" spellcheck="false">
+        <button id="startCount">Count this folder</button>
+      </div>
+      <div id="folderList"></div>
+    </details>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><b id="tileImages">0</b><span>images counted</span></div>
+    <div class="tile"><b id="tileTotal">0</b><span>microplastics</span></div>
+    <div class="tile"><b id="tileAverage">0</b><span>average per image</span></div>
+    <div class="tile"><b id="tileChecked">0</b><span>images reviewed</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <h2 class="grow" style="margin:0">Result per folder</h2>
+      <a href="/counts.csv" download="counts.csv"><button>Download counts.csv</button></a>
+      <a href="/particles.csv" download="particles.csv"><button>Download particles.csv</button></a>
+    </div>
+    <div class="scroll"><table id="folderTable"></table></div>
+    <p class="soft" id="brightNote" style="margin-top:10px"></p>
+    <p class="soft" id="markedNote">Category definitions are listed under Guide. Annotated copies are saved in the "marked pictures" folder.</p>
+  </div>
+</section>
+
+<section id="review-tab" hidden>
+  <p class="soft" id="noImages">Count a folder first to inspect detections here.</p>
+  <div class="review" id="reviewBody" hidden>
+    <div>
+      <div class="row">
+        <span id="name" class="grow"></span>
+        <button id="brighten">Brighten<kbd>B</kbd></button>
+        <button id="hideMarks">Hide marks<kbd>H</kbd></button>
+      </div>
+      <div id="view">
+        <img id="picture" alt="">
+        <svg id="marks" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="row">
+        <button id="previous">Previous<kbd>&larr;</kbd></button>
+        <span class="grow soft" id="saveNote"></span>
+        <button class="main" id="confirm">Save and next<kbd>Enter</kbd></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="card row">
+        <span class="grow">Microplastics in image</span><span id="count">0</span>
+      </div>
+      <div class="card">
+        <h2>Inspect mark</h2>
+        <canvas id="zoom" width="460" height="460"></canvas>
+        <div class="two">
+          <button id="yes">Particle<kbd>Y</kbd></button>
+          <button id="no">Not a particle<kbd>N</kbd></button>
+        </div>
+        <p class="soft" id="markNote" style="margin:8px 0"></p>
+        <div class="row">
+          <button id="markBack">Previous mark</button>
+          <button id="markNext">Next mark<kbd>Tab</kbd></button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Categories in image</h2>
+        <div id="kinds"></div>
+      </div>
+      <div class="card key">
+        <h2>Legend</h2>
+        <div><i style="border-color:rgb(240,240,240)"></i>1 Alone</div>
+        <div><i style="border-color:rgb(0,220,255)"></i>2 Touching or very close</div>
+        <div><i style="border-color:rgb(255,0,255)"></i>3 Overlapping</div>
+        <div><i style="border-color:rgb(255,230,0)"></i>4 Dim one hidden under a bright one</div>
+        <div><i style="border-color:rgb(120,255,120)"></i>5 Small speck</div>
+        <div><i style="border-color:rgb(60,140,255)"></i>6 Dim speck</div>
+        <div><i style="border-color:rgb(255,120,0)"></i>7 Fibre</div>
+        <div><i style="border-color:var(--danger);border-style:dashed"></i>Not counted</div>
+        <div><i style="border-color:var(--cyan);border-radius:2px"></i>Added manually</div>
+        <div><i style="border-color:var(--amber)"></i>Selected</div>
+      </div>
+      <div class="card">
+        <h2>Images</h2>
+        <select id="folderChoice" style="width:100%"></select>
+        <div id="imageList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="graph-tab" hidden>
+  <div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <h2 class="grow" style="margin:0">Average microplastics per image</h2>
+      <label class="soft">Group by
+        <select id="groupBy">
+          <option value="bottle">Bottle number</option>
+          <option value="folder">Folder</option>
+        </select>
+      </label>
+    </div>
+    <div id="bars"></div>
+    <p class="soft" style="margin-top:12px">Mean = total particles divided by image count. Bottle ID is parsed from the leading prefix of the folder name (e.g. 30.8.1 -&gt; 30). Reviewed images use your saved counts.</p>
+  </div>
+  <div class="card">
+    <h2>Summary table</h2>
+    <div class="scroll"><table id="graphTable"></table></div>
+  </div>
+</section>
+
+<section id="train-tab" hidden>
+  <div class="card">
+    <h2>Model training</h2>
+    <p>Current training set: <b id="darkImages">0</b> dark-background and <b id="brightImages">0</b> bright-background reviewed images.</p>
+    <p class="soft">At least 10 reviewed images are required per background type before training a dedicated classifier. Bright-background frames fall back to fixed thresholds until then.</p>
+    <div class="row">
+      <button class="main" id="trainButton">Train again</button>
+      <button id="recount">Re-count folder with new model</button>
+      <span class="soft" id="trainNote"></span>
+    </div>
+  </div>
+  <div id="trainReport"></div>
+</section>
+
+<section id="guide-tab" hidden>
+  <div class="card">
+    <h2>Workflow</h2>
+    <ol>
+      <li><b>Count</b>: Upload a folder of pictures (or drop it on the page). It is saved in "image folders" and counted (thumbnails are skipped). Folders uploaded before are listed there to open again.</li>
+      <li><b>Review</b>: Step through marks with Tab, label with Y/N, click blank areas to add missed particles, and press Enter to save and advance.</li>
+      <li><b>Graph</b>: Compare averages across bottles or sample folders.</li>
+      <li><b>Train</b>: Re-fit the classifier after adding reviews to incorporate corrections.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Particle categories</h2>
+    <ol>
+      <li><b>Alone</b>: Isolated particle with clear background around it.</li>
+      <li><b>Touching or very close</b>: Split by an intensity valley between distinct peaks.</li>
+      <li><b>Overlapping</b>: Separated using contour waist or opposing notch geometry.</li>
+      <li><b>Dim one hidden under a bright one</b>: Lower-intensity shelf protruding beside a bright core.</li>
+      <li><b>Small speck</b>: Area under 60 pixels.</li>
+      <li><b>Dim speck</b>: Peak rise below 15 intensity units above background.</li>
+      <li><b>Fibre</b>: Elongation of at least 4:1 or continuous glowing line.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Counting criteria</h2>
+    <ol>
+      <li>Touching and overlapping particles are counted individually when distinct peaks, contour necks, or dimmer shoulders are visible.</li>
+      <li>Very faint background noise is ignored; moderately bright spots are included.</li>
+      <li>Fibres count as one regardless of length.</li>
+      <li>Continuous glowing lines and wide bands count as one.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<script>
+(() => {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const el = id => document.getElementById(id);
+
+  const KIND_COLS = [
+    ['1 alone', '1 Alone'],
+    ['2 touching or very close', '2 Touching'],
+    ['3 overlapping', '3 Overlap'],
+    ['4 dim one hidden under a bright one', '4 Hidden'],
+    ['5 small speck', '5 Small'],
+    ['6 dim speck', '6 Dim'],
+    ['7 fibre', '7 Fibre'],
+  ];
+  const KIND_LABELS = {
+    0: 'not sorted',
+    1: 'alone',
+    2: 'touching or very close',
+    3: 'overlapping',
+    4: 'dim one hidden under a bright one',
+    5: 'small speck',
+    6: 'dim speck',
+    7: 'fibre',
+  };
+
+  let images = [];
+  let curIdx = 0;
+  let selMark = null;
+  let activeFolder = 'all';
+
+  const cmpNatural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+
+  async function api(url, payload) {
+    const opts = payload === undefined ? {} : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    };
+    const res = await fetch(url, opts);
+    return res.json();
+  }
+
+  function aggregateBy(field) {
+    const buckets = {};
+    for (const img of images) {
+      const key = img[field];
+      const b = buckets[key] || (buckets[key] = {
+        images: 0, total: 0, low: Infinity, high: 0, bright: 0, checked: 0, kinds: {},
+      });
+      b.images += 1;
+      b.total += img.count;
+      if (img.count < b.low) b.low = img.count;
+      if (img.count > b.high) b.high = img.count;
+      if (img.background === 'bright') b.bright += 1;
+      if (img.checked) b.checked += 1;
+      for (const [k, n] of Object.entries(img.kinds || {})) {
+        b.kinds[k] = (b.kinds[k] || 0) + n;
+      }
+    }
+    return Object.entries(buckets).sort((a, b) => cmpNatural(a[0], b[0]));
+  }
+
+  function renderTable(tbl, cols, rows) {
+    tbl.replaceChildren();
+    const hdr = tbl.insertRow();
+    for (const col of cols) {
+      const th = document.createElement('th');
+      th.textContent = col.replace('#', '');
+      if (col.startsWith('#')) th.className = 'num';
+      hdr.append(th);
+    }
+    for (const vals of rows) {
+      const tr = tbl.insertRow();
+      vals.forEach((v, idx) => {
+        const td = tr.insertCell();
+        if (v instanceof Node) td.append(v);
+        else td.textContent = v;
+        if (cols[idx].startsWith('#')) td.className = 'num';
+      });
+    }
+  }
+
+  function switchTab(tab) {
+    for (const btn of el('tabs').children) {
+      const isTarget = btn.dataset.tab === tab;
+      btn.classList.toggle('active', isTarget);
+      el(btn.dataset.tab + '-tab').hidden = !isTarget;
+    }
+    if (tab === 'count') renderCount();
+    else if (tab === 'review') renderReview();
+    else if (tab === 'graph') renderGraph();
+    else if (tab === 'train') renderTrain();
+  }
+
+  for (const btn of el('tabs').children) {
+    btn.addEventListener('click', () => {
+      btn.blur();
+      switchTab(btn.dataset.tab);
+    });
+  }
+
+  const isReviewActive = () => !el('review-tab').hidden && images.length > 0;
+
+  async function browseDir(path) {
+    const info = await api('/folders?path=' + encodeURIComponent(path));
+    el('folderBox').value = info.path;
+    const container = el('folderList');
+    container.replaceChildren();
+
+    const upBtn = document.createElement('button');
+    upBtn.textContent = '.. up';
+    upBtn.onclick = () => browseDir(info.parent);
+    container.append(upBtn);
+
+    for (const dir of info.folders) {
+      const btn = document.createElement('button');
+      btn.textContent = dir;
+      btn.onclick = () => browseDir(info.path + '/' + dir);
+      container.append(btn);
+    }
+  }
+
+  const PICTURE_TYPES = ['.bmp', '.tif', '.tiff', '.png', '.jpg', '.jpeg'];
+  const isPicture = name => !name.startsWith('.') &&
+    PICTURE_TYPES.some(ext => name.toLowerCase().endsWith(ext));
+  let pastFolders = [];
+
+  async function loadPastFolders() {
+    const info = await api('/uploads');
+    pastFolders = info.folders;
+    el('pastCard').hidden = !pastFolders.length;
+    const list = el('pastList');
+    list.replaceChildren();
+    for (const f of pastFolders) {
+      const row = document.createElement('div');
+      row.className = 'past';
+      const name = document.createElement('span');
+      name.className = 'name grow';
+      name.textContent = f.name;
+      const count = document.createElement('span');
+      count.className = 'soft';
+      count.textContent = `${f.images} pictures`;
+      row.append(name, count);
+      if (f.path === info.current) {
+        const now = document.createElement('span');
+        now.className = 'now';
+        now.textContent = 'showing now';
+        row.append(now);
+      }
+      const btn = document.createElement('button');
+      btn.textContent = f.path === info.current ? 'Count again' : 'Open';
+      btn.onclick = () => countFolder(f.path);
+      row.append(btn);
+      list.append(row);
+    }
+  }
+
+  // [{file, rel}] where rel is the path inside the chosen folder, e.g. "40.1/Picture/A001.bmp"
+  function filesFromInput(fileList) {
+    return Array.from(fileList).map(file => ({ file, rel: file.webkitRelativePath || file.name }));
+  }
+
+  function readEntry(entry, out) {
+    if (entry.isFile) {
+      return new Promise(done => entry.file(file => {
+        out.push({ file, rel: entry.fullPath.replace(/^\//, '') });
+        done();
+      }, done));
+    }
+    if (!entry.isDirectory) return Promise.resolve();
+    const reader = entry.createReader();
+    return new Promise(done => {
+      const all = [];
+      const next = () => reader.readEntries(async batch => {
+        if (!batch.length) {
+          await Promise.all(all.map(child => readEntry(child, out)));
+          done();
+        } else {
+          all.push(...batch);
+          next();
+        }
+      }, done);
+      next();
+    });
+  }
+
+  function chooseName(wanted) {
+    const taken = new Set(pastFolders.map(f => f.name));
+    if (!taken.has(wanted)) return wanted;
+    const same = confirm(`A folder called "${wanted}" was uploaded before.\n\n` +
+      `OK: add these pictures to it (your saved reviews stay).\n` +
+      `Cancel: keep it as a separate folder.`);
+    if (same) return wanted;
+    let n = 2;
+    while (taken.has(`${wanted} (${n})`)) n++;
+    return `${wanted} (${n})`;
+  }
+
+  async function uploadAndCount(entries) {
+    entries = entries.filter(e => isPicture(e.file.name));
+    if (!entries.length) {
+      el('progressText').textContent = 'No pictures (.bmp, .tif, .png, .jpg) were found in that folder.';
+      return;
+    }
+    // every file shares one top folder when a folder is chosen; otherwise make one
+    const tops = new Set(entries.map(e => e.rel.includes('/') ? e.rel.split('/')[0] : ''));
+    let top;
+    if (tops.size === 1 && !tops.has('')) {
+      top = [...tops][0];
+      entries.forEach(e => { e.rel = e.rel.slice(top.length + 1); });
+    } else {
+      const now = new Date();
+      top = `upload ${now.toISOString().slice(0, 10)} ${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+    await loadPastFolders();
+    const folder = chooseName(top);
+
+    el('pickFolder').disabled = el('startCount').disabled = true;
+    let done = 0, failed = 0, savedTo = '';
+    const bar = el('progress').firstElementChild;
+    const show = () => {
+      bar.style.width = (100 * done / entries.length) + '%';
+      el('progressText').textContent = `Uploading pictures... ${done} / ${entries.length}`;
+    };
+    show();
+    const queue = entries.slice();
+    async function worker() {
+      while (queue.length) {
+        const e = queue.shift();
+        try {
+          const res = await fetch(`/upload?folder=${encodeURIComponent(folder)}&path=${encodeURIComponent(e.rel)}`,
+            { method: 'POST', body: e.file });
+          const answer = await res.json();
+          if (!answer.ok) failed++;
+          savedTo = answer.folder;
+        } catch (err) {
+          failed++;
+        }
+        done++;
+        show();
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    el('pickFolder').disabled = el('startCount').disabled = false;
+    if (failed === entries.length) {
+      el('progressText').textContent = 'The upload did not work. Is the counter still running in its window?';
+      return;
+    }
+    if (failed) alert(`${failed} picture(s) could not be uploaded. The others will be counted.`);
+    await countFolder(savedTo);
+  }
+
+  async function countFolder(path) {
+    el('folderBox').value = path;
+    await triggerCount();
+  }
+
+  async function triggerCount() {
+    const resp = await api('/count', { folder: el('folderBox').value });
+    if (!resp.ok) {
+      el('progressText').textContent = resp.message;
+      return;
+    }
+    pollStatus();
+  }
+
+  async function pollStatus() {
+    const st = await api('/status');
+    const pct = st.total ? (st.done / st.total) * 100 : 0;
+    el('progress').firstElementChild.style.width = pct + '%';
+    el('startCount').disabled = st.running;
+    el('pickFolder').disabled = st.running;
+
+    if (st.running) {
+      el('progressText').textContent = `Counting... ${st.done} / ${st.total} files`;
+      setTimeout(pollStatus, 500);
+      return;
+    }
+    await fetchResults();
+    loadPastFolders();
+    el('progressText').textContent = st.message || (
+      images.length
+        ? `Done. ${images.length} images counted in ${st.folder}`
+        : 'Upload a folder of microscope pictures to begin.'
+    );
+  }
+
+  async function fetchResults() {
+    const data = await api('/results');
+    images = data.images;
+    curIdx = 0;
+    selMark = null;
+    activeFolder = 'all';
+    renderCount();
+  }
+
+  function renderCount() {
+    const totalMps = images.reduce((acc, im) => acc + im.count, 0);
+    el('tileImages').textContent = images.length;
+    el('tileTotal').textContent = totalMps;
+    el('tileAverage').textContent = images.length ? (totalMps / images.length).toFixed(1) : '0';
+    el('tileChecked').textContent = images.filter(im => im.checked).length;
+
+    const rows = aggregateBy('folder').map(([folder, g]) => {
+      const btn = document.createElement('button');
+      btn.textContent = 'Review';
+      btn.onclick = () => {
+        activeFolder = folder;
+        curIdx = images.findIndex(im => im.folder === folder);
+        selMark = null;
+        switchTab('review');
+      };
+      const bgLabel = g.bright === 0 ? 'dark' : g.bright === g.images ? 'bright' : 'mixed';
+      const catCounts = KIND_COLS.map(([k]) => g.kinds[k] || 0);
+      return [
+        folder, g.images, g.total, (g.total / g.images).toFixed(1),
+        g.low, g.high, ...catCounts, bgLabel, `${g.checked} of ${g.images}`, btn,
+      ];
+    });
+
+    renderTable(
+      el('folderTable'),
+      ['Folder', '#Images', '#Total', '#Average', '#Lowest', '#Highest',
+       ...KIND_COLS.map(([, label]) => '#' + label), 'Background', 'Checked', ''],
+      rows
+    );
+
+    const unreviewedBright = images.filter(im => im.background === 'bright' && !im.checked).length;
+    el('brightNote').textContent = unreviewedBright
+      ? `${unreviewedBright} bright-background image(s) used the fallback threshold rule; review a subset to enable training.`
+      : '';
+  }
+
+  function filteredIndices() {
+    const out = [];
+    for (let i = 0; i < images.length; i++) {
+      if (activeFolder === 'all' || images[i].folder === activeFolder) out.push(i);
+    }
+    return out;
+  }
+
+  function renderReview() {
+    el('noImages').hidden = images.length > 0;
+    el('reviewBody').hidden = images.length === 0;
+    if (!images.length) return;
+
+    const img = images[curIdx];
+    el('view').style.maxWidth = `calc(72vh * ${img.width / img.height})`;
+    el('name').textContent = `${img.image}   (${curIdx + 1} of ${images.length})`;
+
+    const pic = el('picture');
+    if (pic.dataset.n !== String(curIdx)) {
+      pic.dataset.n = curIdx;
+      pic.src = `/image?n=${curIdx}&t=${Date.now()}`;
+    }
+
+    img.count = img.marks.filter(m => m.on).length;
+    el('count').textContent = img.count;
+    el('saveNote').textContent = img.edited ? 'Unsaved changes' : img.checked ? 'Reviewed' : '';
+
+    renderSvgMarks(img);
+    renderKindBreakdown(img);
+    renderZoomPatch();
+    renderThumbList();
+  }
+
+  function renderSvgMarks(img) {
+    const svg = el('marks');
+    svg.setAttribute('viewBox', `0 0 ${img.width} ${img.height}`);
+    svg.replaceChildren();
+
+    img.marks.forEach((m, idx) => {
+      let node;
+      if (m.added) {
+        node = document.createElementNS(SVG_NS, 'rect');
+        node.setAttribute('x', m.x - 12);
+        node.setAttribute('y', m.y - 12);
+        node.setAttribute('width', 24);
+        node.setAttribute('height', 24);
+        node.setAttribute('rx', 3);
+      } else {
+        node = document.createElementNS(SVG_NS, 'circle');
+        node.setAttribute('cx', m.x);
+        node.setAttribute('cy', m.y);
+        node.setAttribute('r', m.r);
+      }
+      const catCls = m.on && !m.band && !m.added && m.cat !== undefined ? ` cat${m.cat}` : '';
+      node.setAttribute('class', `mark ${m.on ? 'on' : 'off'}${m.band ? ' band' : ''}${m.added ? ' added' : ''}${catCls}`);
+
+      const hit = document.createElementNS(SVG_NS, 'circle');
+      hit.setAttribute('cx', m.x);
+      hit.setAttribute('cy', m.y);
+      hit.setAttribute('r', Math.max(m.r, 14));
+      hit.setAttribute('class', 'touch');
+      hit.onclick = ev => {
+        ev.stopPropagation();
+        selMark = idx;
+        renderReview();
+      };
+      svg.append(node, hit);
+    });
+
+    const active = img.marks[selMark];
+    if (active) {
+      const ring = document.createElementNS(SVG_NS, 'circle');
+      ring.setAttribute('cx', active.x);
+      ring.setAttribute('cy', active.y);
+      ring.setAttribute('r', active.r + 7);
+      ring.setAttribute('class', 'chosen');
+      svg.append(ring);
+    }
+  }
+
+  function renderKindBreakdown(img) {
+    const tally = {};
+    for (const m of img.marks) {
+      if (!m.on) continue;
+      const lbl = m.band
+        ? 'glowing band'
+        : (m.added && m.cat === undefined ? 'added by you (sorted when saved)' : KIND_LABELS[m.cat ?? 0]);
+      tally[lbl] = (tally[lbl] || 0) + 1;
+    }
+
+    const box = el('kinds');
+    box.replaceChildren();
+    const sortOrder = Object.values(KIND_LABELS).slice(1).concat([
+      'not sorted', 'added by you (sorted when saved)', 'glowing band',
+    ]);
+    for (const [lbl, cnt] of Object.entries(tally).sort((a, b) => sortOrder.indexOf(a[0]) - sortOrder.indexOf(b[0]))) {
+      const row = document.createElement('div');
+      const s = document.createElement('span');
+      const b = document.createElement('b');
+      s.textContent = lbl;
+      b.textContent = cnt;
+      row.append(s, b);
+      box.append(row);
+    }
+    if (!box.children.length) box.textContent = 'No particles counted.';
+  }
+
+  function renderZoomPatch() {
+    const canvas = el('zoom');
+    const ctx = canvas.getContext('2d');
+    const img = images[curIdx];
+    const m = img.marks[selMark];
+    const pic = el('picture');
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    el('yes').disabled = el('no').disabled = !m;
+    el('yes').classList.toggle('pressed', !!m && m.on);
+    el('no').classList.toggle('pressed', !!m && !m.on);
+
+    if (!m) {
+      el('markNote').textContent = 'Click a mark to inspect, or click an empty spot to add one.';
+      return;
+    }
+
+    const half = Math.max(48, m.r * 2.2);
+    if (pic.complete && pic.naturalWidth) {
+      ctx.filter = el('view').classList.contains('brighter') ? 'brightness(2.2) contrast(1.15)' : 'none';
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pic, m.x - half, m.y - half, half * 2, half * 2, 0, 0, canvas.width, canvas.height);
+      ctx.filter = 'none';
+    }
+
+    ctx.strokeStyle = '#f2b84b';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, canvas.height / 2, (m.r + 6) * canvas.width / (half * 2), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (m.added) {
+      el('markNote').textContent = 'Manually added mark ("Not a particle" deletes it).';
+    } else if (m.band) {
+      el('markNote').textContent = m.on ? 'Wide band / thick fibre (counted once).' : 'Band excluded.';
+    } else if (m.on) {
+      el('markNote').textContent = 'Counted particle' + (m.cat !== undefined ? `: ${KIND_LABELS[m.cat]}.` : '.');
+    } else {
+      el('markNote').textContent = 'Not counted.';
+    }
+  }
+
+  function setMarkState(isParticle) {
+    const img = images[curIdx];
+    const m = img.marks[selMark];
+    if (!m) return;
+    img.edited = true;
+    if (m.added && !isParticle) {
+      img.marks.splice(selMark, 1);
+      selMark = null;
+      renderReview();
+    } else {
+      m.on = isParticle;
+      moveMark(1, true);
+    }
+  }
+
+  function moveMark(delta, clampEnd = false) {
+    const n = images[curIdx].marks.length;
+    if (!n) {
+      selMark = null;
+      renderReview();
+      return;
+    }
+    let nxt = selMark === null ? (delta > 0 ? 0 : n - 1) : selMark + delta;
+    if (nxt < 0 || nxt >= n) nxt = clampEnd ? selMark : (nxt + n) % n;
+    selMark = nxt;
+    renderReview();
+  }
+
+  function handleCanvasClick(ev) {
+    const svg = el('marks');
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX;
+    pt.y = ev.clientY;
+    const coord = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const img = images[curIdx];
+    img.marks.push({
+      x: Math.round(coord.x),
+      y: Math.round(coord.y),
+      r: 12,
+      on: true,
+      band: false,
+      added: true,
+    });
+    img.edited = true;
+    selMark = img.marks.length - 1;
+    renderReview();
+  }
+
+  function jumpToImage(idx) {
+    curIdx = idx;
+    selMark = null;
+    renderReview();
+  }
+
+  function shiftImage(delta) {
+    const list = filteredIndices();
+    const pos = list.indexOf(curIdx);
+    const nextPos = Math.min(list.length - 1, Math.max(0, pos + delta));
+    jumpToImage(list[nextPos]);
+  }
+
+  async function saveCurrentImage() {
+    const img = images[curIdx];
+    const savedIdx = curIdx;
+    el('saveNote').textContent = 'Saving...';
+    await api('/review', { index: savedIdx, marks: img.marks });
+    img.checked = true;
+    img.edited = false;
+    shiftImage(1);
+    if (curIdx === savedIdx) renderReview();
+  }
+
+  function renderThumbList() {
+    const sel = el('folderChoice');
+    const uniqueFolders = new Set(images.map(im => im.folder)).size;
+    if (sel.options.length !== uniqueFolders + 1) {
+      sel.replaceChildren(new Option('All folders', 'all'));
+      for (const [folder] of aggregateBy('folder')) sel.add(new Option(folder, folder));
+    }
+    sel.value = activeFolder;
+
+    const listEl = el('imageList');
+    listEl.replaceChildren();
+    for (const idx of filteredIndices()) {
+      const btn = document.createElement('button');
+      const fname = images[idx].image.split(/[\\/]/).pop();
+      btn.textContent = fname.split(/[ .]/)[0];
+      btn.title = `${images[idx].image}: ${images[idx].count}`;
+      btn.className = (images[idx].checked ? 'checked ' : '') + (idx === curIdx ? 'current' : '');
+      btn.onclick = () => jumpToImage(idx);
+      listEl.append(btn);
+    }
+  }
+
+  function renderGraph() {
+    const mode = el('groupBy').value;
+    const series = aggregateBy(mode);
+    const maxAvg = Math.max(1, ...series.map(([, g]) => g.total / g.images));
+    const barsEl = el('bars');
+    barsEl.replaceChildren();
+    if (!series.length) barsEl.textContent = 'Count a folder first.';
+
+    for (const [lbl, g] of series) {
+      const avg = g.total / g.images;
+      const col = document.createElement('div');
+      col.className = 'bar';
+      col.innerHTML = '<div class="value"></div><div class="track"><div class="fill"></div></div><div class="label"></div><div class="under"></div>';
+      col.children[0].textContent = avg.toFixed(1);
+      col.querySelector('.fill').style.height = (100 * avg / maxAvg) + '%';
+      col.children[2].textContent = lbl;
+      col.children[3].textContent = `${g.total} in ${g.images} images`;
+      barsEl.append(col);
+    }
+
+    renderTable(
+      el('graphTable'),
+      [mode === 'bottle' ? 'Bottle' : 'Folder', '#Images', '#Microplastics', '#Average per image', '#Lowest', '#Highest'],
+      series.map(([lbl, g]) => [lbl, g.images, g.total, (g.total / g.images).toFixed(1), g.low, g.high])
+    );
+  }
+
+  async function renderTrain() {
+    const info = await api('/training');
+    el('darkImages').textContent = info.dark;
+    el('brightImages').textContent = info.bright;
+  }
+
+  async function runTraining() {
+    el('trainButton').disabled = true;
+    el('trainNote').textContent = 'Training...';
+    const report = await api('/train', {});
+    el('trainButton').disabled = false;
+    el('trainNote').textContent = 'Training complete. Re-count the folder to apply.' +
+      (report.remeasured ? ` (${report.remeasured} reviewed images re-measured first.)` : '');
+
+    const out = el('trainReport');
+    out.replaceChildren();
+    for (const bg of ['dark', 'bright']) {
+      const res = report[bg];
+      const card = document.createElement('div');
+      card.className = 'card';
+      const title = document.createElement('h2');
+      title.textContent = `${bg}-background images`;
+      card.append(title);
+
+      if (!res.trained) {
+        const msg = document.createElement('p');
+        msg.className = 'soft';
+        msg.textContent = `Not trained yet (${res.images} reviewed images available).`;
+        card.append(msg);
+      } else {
+        const metricsTbl = document.createElement('table');
+        renderTable(metricsTbl, ['Out-of-fold validation metric', '#'], [
+          ['Reviewed images', res.images],
+          ['Ground-truth particle total', res.your_total],
+          ['Predicted particle total', res.model_total],
+          ['Mean absolute error per image', res.error_per_image],
+          ['Precision', Math.round(res.correct_share * 100) + '%'],
+          ['Recall', Math.round(res.found_share * 100) + '%'],
+        ]);
+        const worstTbl = document.createElement('table');
+        worstTbl.style.marginTop = '14px';
+        renderTable(worstTbl, ['Largest per-image discrepancies', '#You', '#Model'], res.worst);
+        card.append(metricsTbl, worstTbl);
+      }
+      out.append(card);
+    }
+    renderTrain();
+  }
+
+  el('marks').onclick = handleCanvasClick;
+  el('picture').onload = renderZoomPatch;
+  el('yes').onclick = () => setMarkState(true);
+  el('no').onclick = () => setMarkState(false);
+  el('markNext').onclick = () => moveMark(1);
+  el('markBack').onclick = () => moveMark(-1);
+  el('confirm').onclick = saveCurrentImage;
+  el('previous').onclick = () => shiftImage(-1);
+  el('brighten').onclick = () => {
+    el('brighten').classList.toggle('pressed', el('view').classList.toggle('brighter'));
+    renderZoomPatch();
+  };
+  el('hideMarks').onclick = () => {
+    el('hideMarks').classList.toggle('pressed', el('view').classList.toggle('hidden-marks'));
+  };
+  el('folderChoice').onchange = () => {
+    activeFolder = el('folderChoice').value;
+    const list = filteredIndices();
+    if (!list.includes(curIdx)) curIdx = list[0];
+    selMark = null;
+    renderReview();
+  };
+  el('groupBy').onchange = renderGraph;
+  el('trainButton').onclick = runTraining;
+  el('recount').onclick = () => { switchTab('count'); triggerCount(); };
+  el('startCount').onclick = triggerCount;
+  el('pickFolder').onclick = () => el('folderInput').click();
+  el('folderInput').onchange = () => {
+    const picked = filesFromInput(el('folderInput').files);
+    el('folderInput').value = '';
+    uploadAndCount(picked);
+  };
+  const zone = el('dropZone');
+  zone.addEventListener('dragover', ev => { ev.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', async ev => {
+    ev.preventDefault();
+    zone.classList.remove('over');
+    if (el('pickFolder').disabled) return;
+    const found = [];
+    const items = Array.from(ev.dataTransfer.items || []).map(item => item.webkitGetAsEntry && item.webkitGetAsEntry());
+    if (items.some(Boolean)) {
+      el('progressText').textContent = 'Reading the folder...';
+      await Promise.all(items.filter(Boolean).map(entry => readEntry(entry, found)));
+    } else {
+      found.push(...Array.from(ev.dataTransfer.files).map(file => ({ file, rel: file.name })));
+    }
+    uploadAndCount(found);
+  });
+  el('folderBox').onchange = () => browseDir(el('folderBox').value);
+
+  document.addEventListener('keydown', ev => {
+    if (!isReviewActive() || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT') return;
+    const k = ev.key.toLowerCase();
+    if (k === 'enter') { ev.preventDefault(); saveCurrentImage(); }
+    else if (k === 'tab') { ev.preventDefault(); moveMark(ev.shiftKey ? -1 : 1); }
+    else if (k === 'y') setMarkState(true);
+    else if (k === 'n') setMarkState(false);
+    else if (k === 'arrowright') shiftImage(1);
+    else if (k === 'arrowleft') shiftImage(-1);
+    else if (k === 'b') el('brighten').click();
+    else if (k === 'h') el('hideMarks').click();
+    else if (k === 'escape') { selMark = null; renderReview(); }
+  });
+
+  switchTab('count');
+  api('/status').then(st => browseDir(st.folder)).then(pollStatus);
+})();
+</script>
+</body>
+</html>
